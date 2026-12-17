@@ -30,6 +30,7 @@ def test_only_clear_shared_themes_count_and_rare_ones_come_first():
     shared = SharedThemes(scores(*films, *[{"tense": 0.9}] * 5, *[{}] * 5))
     assert shared.between(0, 1)[0] == ["chess", "tense"]
     assert shared.between(0, 11) == ([], 0)
+    assert shared.between(0, 2) == ([], 0)  # just "tense" isn't worth saying
 
 
 @pytest.fixture
@@ -38,7 +39,8 @@ def client(tmp_path):
     (tmp_path / "ratings.csv").write_text(RATINGS)
     (tmp_path / "tags.csv").write_text(TAGS)
     films = len(MOVIES.strip().splitlines()) - 1
-    table = scores({"time travel": 0.9}, {"time travel": 0.8}, *[{}] * (films - 2))
+    table = scores(
+        {"time travel": 0.9, "chess": 0.8}, {"time travel": 0.8, "chess": 0.7}, *[{}] * (films - 2))
     np.savez(
         tmp_path / PROFILE_FILE, profiles=np.ones((films, 2)), themes=table, theme_names=np.array(NAMES)
     )
@@ -54,6 +56,6 @@ def reasons(client, seeds, method="hybrid"):
 
 
 def test_reasons_name_what_films_have_in_common(client):
-    assert reasons(client, ["1"])["2"][0] == "In common: time travel"
-    assert "In common: time travel" in reasons(client, ["1"], "content_based")["2"]
-    assert reasons(client, ["1", "4"])["2"][0] == "In common with Space One: time travel"
+    assert reasons(client, ["1"])["2"][0] == "In common: time travel, chess"
+    assert "In common: time travel, chess" in reasons(client, ["1"], "content_based")["2"]
+    assert reasons(client, ["1", "4"])["2"][0] == "In common with Space One: time travel, chess"

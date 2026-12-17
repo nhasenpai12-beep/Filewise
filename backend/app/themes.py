@@ -226,6 +226,7 @@ THEMES: dict[str, list[str]] = {
     "environment": ["environment", "environmental", "ecology"],
 }
 NAMES = list(THEMES)
+TELLING = 1.3  # themes must say at least this much together: "tense" alone says nothing
 CLEAR = 0.65  # a theme counts when it fits both films at least this well
 
 
@@ -248,4 +249,5 @@ class SharedThemes:
         both = np.minimum(self.scores[film], self.scores[other])
         telling = np.where(both >= CLEAR, both * self.rarity, 0)
         top = [i for i in np.argsort(-telling, kind="stable")[:limit] if telling[i] > 0]
-        return [NAMES[i] for i in top], float(telling[top].sum())
+        total = float(telling[top].sum())
+        return ([NAMES[i] for i in top], total) if total >= TELLING else ([], 0)
