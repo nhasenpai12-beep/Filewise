@@ -107,9 +107,11 @@ class SearchIndex:
         query: str,
         filters: Filters | None = None,
         limit: int = 10,
+        hidden: list[int] = [],
         mode: str = "hybrid",
     ) -> list[int]:
         allowed = self.allowed(filters)
+        allowed[hidden] = False
         fused = np.zeros(len(self.documents))
         if mode in ("hybrid", "keyword"):
             scores = (self.keyword_matrix @ self.keyword.transform([query]).T).toarray().ravel()

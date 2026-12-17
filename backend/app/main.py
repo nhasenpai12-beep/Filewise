@@ -5,7 +5,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anthropic
 from dotenv import load_dotenv
@@ -44,6 +44,7 @@ load_dotenv(BACKEND_DIR / ".env")
 log = logging.getLogger("uvicorn.error")
 # The random id the frontend keeps in a cookie for this browser.
 Visitor = Annotated[str, Header(pattern=r"^[A-Za-z0-9_-]{43}$")]
+FilmList = Literal["watchlist", "hidden"]
 
 
 def create_app(
@@ -165,15 +166,19 @@ def create_app(
         return movie_id
 
     def saved(visitor: str) -> SavedResponse:
-        ratings, watchlist = state["visitors"].saved(visitor)
+        ratings, *lists = state["visitors"].saved(visitor)
         data = state["data"]
+        watchlist, hidden = (
+            [data.movies[data.index_of[m]] for m in films if m in data.index_of] for films in lists
+        )
         return SavedResponse(  # films that have left the catalog are skipped
             ratings=[
                 SavedRating(movie=data.movies[data.index_of[movie_id]], rating=stars)
                 for movie_id, stars in ratings.items()
                 if movie_id in data.index_of
             ],
-            watchlist=[data.movies[data.index_of[m]] for m in watchlist if m in data.index_of],
+            watchlist=watchlist,
+            hidden=hidden,
         )
 
     me = APIRouter(prefix="/me", dependencies=[Depends(require_token)])
@@ -203,13 +208,13 @@ def create_app(
     def unrate(x_visitor: Visitor, movie_id: str) -> None:
         state["visitors"].remove(x_visitor, "ratings", movie_id)
 
-    @me.put("/watchlist/{movie_id}", status_code=204)
-    def watch_later(x_visitor: Visitor, movie_id: str = Depends(known_movie)) -> None:
-        state["visitors"].watch_later(x_visitor, movie_id)
+    @me.put("/{name}/{movie_id}", status_code=204)
+    def add_to_list(x_visitor: Visitor, name: FilmList, movie_id: str = Depends(known_movie)) -> None:
+        state["visitors"].add(x_visitor, name, movie_id)
 
-    @me.delete("/watchlist/{movie_id}", status_code=204)
-    def not_later(x_visitor: Visitor, movie_id: str) -> None:
-        state["visitors"].remove(x_visitor, "watchlist", movie_id)
+    @me.delete("/{name}/{movie_id}", status_code=204)
+    def remove_from_list(x_visitor: Visitor, name: FilmList, movie_id: str) -> None:
+        state["visitors"].remove(x_visitor, name, movie_id)
 
     app.include_router(me)
 

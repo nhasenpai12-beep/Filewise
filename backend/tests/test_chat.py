@@ -173,14 +173,20 @@ def no_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
 
 
-def search_mode(data_dir, text, ratings=()):
-    body = {"messages": [{"role": "user", "content": text}], "ratings": list(ratings)}
+def search_mode(data_dir, text, ratings=(), hidden=()):
+    body = {"messages": [{"role": "user", "content": text}], "ratings": list(ratings), "hiddenMovieIds": list(hidden)}
     events = run_chat(data_dir, None, body)
     reply = "".join(e["text"] for e in events if e["type"] == "text")
     movies = [m["id"] for e in events if e["type"] == "movies" for m in e["movies"]]
     assert any(e["type"] == "notice" for e in events) and events[-1] == {"type": "done"}
     assert events[0]["type"] == "status"  # what it's doing, before the answer
     return reply, movies
+
+
+def test_hidden_films_stay_out_of_the_chat(data_dir, no_key):
+    for text in ("a film with a wormhole", "films like Space Two"):
+        assert "1" in search_mode(data_dir, text)[1]
+        assert "1" not in search_mode(data_dir, text, hidden=["1"])[1]
 
 
 def test_without_key_chat_searches_the_catalog(data_dir, no_key):

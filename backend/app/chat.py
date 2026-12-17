@@ -36,7 +36,7 @@ You can only see the app's catalog: about 17,000 films, mostly from the MovieLen
 
 Tools:
 - search_movies finds films matching a description, mood, theme, person or title, with optional filters.
-- recommend_similar runs the app's recommendation model (item-based KNN over viewer ratings, blended with genre and tag similarity) from one film the viewer likes. It already uses the viewer's ratings and leaves out films they rated.
+- recommend_similar runs the app's recommendation model (item-based KNN over viewer ratings, blended with genre and tag similarity) from one film the viewer likes. It already uses the viewer's ratings and leaves out films they rated. Films they marked "Not interested" never appear in either tool's results.
 - get_movie_details returns the full entry for one film when you need more than the search snippet.
 
 Citing films: every tool result shows each film as [[movie:ID]] followed by its title. When you mention a film, write its [[movie:ID]] in place of the title, exactly as given; the app turns it into the title and a poster card. Never invent an ID.
@@ -133,6 +133,7 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=30)
     ratings: list[Rating] = Field(default_factory=list, max_length=500)
+    hidden_movie_ids: list[str] = Field(default_factory=list, max_length=500, alias="hiddenMovieIds")
 
     @model_validator(mode="after")
     def check_turns(self) -> "ChatRequest":
@@ -175,6 +176,7 @@ class ChatSession:
             for r in request.ratings
             if r.movie_id in data.index_of
         }
+        self.hidden = data.rows(request.hidden_movie_ids)
         self.seen: dict[int, Movie] = {}
 
     # ---------- tools ----------
@@ -214,7 +216,7 @@ class ChatSession:
                     max_runtime=args.max_runtime,
                     min_rating=args.min_rating,
                 )
-                rows = self.index.search(args.query, filters, args.limit)
+                rows = self.index.search(args.query, filters, args.limit, self.hidden)
                 if not rows:
                     return "No films matched. Try a broader query or fewer filters.", False
                 return "\n\n".join(self.line(row) for row in rows), False
@@ -225,7 +227,8 @@ class ChatSession:
                 if seed is None:
                     return f"Unknown movie_id {args.movie_id!r}.", True
                 ranking = self.recommender.rank(
-                    seed, list(self.user_ratings.items()), args.method, args.limit
+                    seed, list(self.user_ratings.items()), args.method, args.limit,
+                    hidden=self.hidden,
                 )
                 head = f"Recommendations from [[movie:{args.movie_id}]] using {ranking.applied}"
                 if ranking.fallback:

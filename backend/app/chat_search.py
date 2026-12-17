@@ -106,6 +106,7 @@ def search_reply(
     ratings = [
         (data.index_of[r.movie_id], r.rating) for r in request.ratings if r.movie_id in data.index_of
     ]
+    hidden = data.rows(request.hidden_movie_ids)
     seen: dict[str, Movie] = {}
 
     seed = find_title(data, text)
@@ -115,7 +116,7 @@ def search_reply(
 
     if seed is not None:
         yield sse({"type": "status", "message": f"Finding films like {data.movies[seed].title}"})
-        rows = recommender.rank(seed, ratings, "hybrid", RESULTS).rows
+        rows = recommender.rank(seed, ratings, "hybrid", RESULTS, hidden=hidden).rows
         seen[data.movies[seed].id] = data.movies[seed]
         lead = "Picks based on your ratings, starting from" if personal and ratings else "Films like"
         header = f"{lead} [[movie:{data.movies[seed].id}]]:"
@@ -123,9 +124,9 @@ def search_reply(
         filters, labels = read_filters(text)
         query = search_words(text) or text
         yield sse({"type": "status", "message": f"Searching {len(data.movies):,} films for “{query[:60]}”"})
-        rows = index.search(query, filters, RESULTS)
+        rows = index.search(query, filters, RESULTS, hidden)
         if not rows and labels:  # filters too strict: try the words alone
-            rows, labels = index.search(query, None, RESULTS), []
+            rows, labels = index.search(query, None, RESULTS, hidden), []
         header = "Closest matches in the catalog" + (f" ({', '.join(labels)})" if labels else "") + ":"
 
     if not rows:
