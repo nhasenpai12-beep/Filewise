@@ -38,6 +38,8 @@ KNN_WEIGHT = 0.5  # next to EASE's 1, fading out towards MANY_RATINGS
 CONTENT_WEIGHT = 0.3  # genres and tags
 ALIKE_WEIGHT = 1.0  # mood, theme and style...
 ALIKE_WEIGHT_MANY = 0.5  # ...and once there are MANY_RATINGS to go by
+RECENT = 2019  # people who watch films from this year on tend to watch the same hits...
+ALIKE_WEIGHT_RECENT = 1.5  # ...so what they also liked says less, and likeness more
 ALIKE_HISTORY = 0.7  # share of that judged against everything the visitor liked
 KNOWN_WEIGHT = 0.2  # lift for better-known films on the shortlist
 KNOWN_CAP = 20_000  # being rated by more people than this adds nothing...
@@ -140,7 +142,9 @@ class Recommender:
             fame = np.maximum(self.data.reach / KNOWN_CAP, 1)
             relevance = relevance * fame ** (-STAR_DAMPING * share**2)
             relevance += CONTENT_WEIGHT * content
-            weight = share * ALIKE_WEIGHT + (1 - share) * ALIKE_WEIGHT_MANY
+            recent = np.mean([(self.data.movies[seed].year or 0) >= RECENT for seed in seeds])
+            alike = recent * ALIKE_WEIGHT_RECENT + (1 - recent) * ALIKE_WEIGHT
+            weight = share * alike + (1 - share) * ALIKE_WEIGHT_MANY
             final = relevance + weight * self.likeness(seeds, likes)
         else:
             final = relevance.copy()

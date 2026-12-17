@@ -6,10 +6,13 @@
 Run it after train.py and add_recent_films.py. It writes profiles.npz to every
 trained folder it finds. The source is MovieLens' tag genome, which scores
 13,816 films on 1,128 tags. For films it leaves out, the profile is estimated
-from their genres, tags and the films liked by the same viewers; the script
-prints how close such estimates come for films where the truth is known.
+from their genres, tags, the films liked by the same viewers, and their
+Wikipedia article if scripts/fetch_wikipedia.py has run. The script prints how
+close such estimates come for films where the truth is known, pretending they
+have no tags, as newer films don't.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -17,10 +20,11 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.linalg import cho_factor, cho_solve
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.data import PROFILE_FILE, Dataset, load_dataset  # noqa: E402
+from app.data import PROFILE_FILE, WIKI_FILE, Dataset, load_dataset  # noqa: E402
 from app.main import MODEL_FILE  # noqa: E402
 from app.recommenders.content import ContentModel  # noqa: E402
 from app.recommenders.taste import TasteModel  # noqa: E402
@@ -50,6 +54,24 @@ def genome_profiles(scores: np.ndarray, reach: np.ndarray, average: np.ndarray) 
     return unit(left[:, :SIZE] * size[:SIZE])
 
 
+def article_clues(data: Dataset, path: Path) -> list[sparse.csr_matrix]:
+    """The words of every film's article, and the facts known about it."""
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as lines:
+        articles = {article["movieId"]: article for article in map(json.loads, lines)}
+    films = [articles.get(movie.id, {}) for movie in data.movies]
+    words = TfidfVectorizer(
+        sublinear_tf=True, stop_words="english", token_pattern=r"[^\W\d_][\w-]{2,}", min_df=5, max_df=0.4
+    )
+    facts = TfidfVectorizer(sublinear_tf=True, analyzer=lambda found: found, min_df=3)
+    kinds = ("genres", "subjects", "places", "directors")
+    return [
+        words.fit_transform([film.get("text", "") for film in films]).astype(np.float32),
+        facts.fit_transform([[(k, v) for k in kinds for v in film.get(k, [])] for film in films]).astype(np.float32),
+    ]
+
+
 def ridge(parts: list, known: np.ndarray, truth: np.ndarray) -> np.ndarray:
     """Ridge regression on all `parts` side by side, for every row.
 
@@ -68,11 +90,16 @@ def ridge(parts: list, known: np.ndarray, truth: np.ndarray) -> np.ndarray:
 
 
 def estimate(
-    data: Dataset, taste: TasteModel, profiles: np.ndarray, themes: np.ndarray, known: np.ndarray
+    data: Dataset,
+    taste: TasteModel,
+    profiles: np.ndarray,
+    themes: np.ndarray,
+    known: np.ndarray,
+    articles: list[sparse.csr_matrix],
 ) -> tuple[np.ndarray, np.ndarray]:
     """A profile and theme scores for every film, learned from the `known` ones."""
     words = ContentModel(data)
-    parts = [part for part in (words.genres, words.tags) if part is not None]
+    parts = [part for part in (words.genres, words.tags, *articles) if part is not None]
     for links in (taste.knn, taste.ease_many):
         parts.append(unit(links.maximum(0)[:, known] @ profiles[known]))
     truth = np.hstack([profiles[known], themes[known]])
@@ -105,11 +132,17 @@ def main() -> None:
         hidden = np.random.default_rng(1).choice(known, CHECKED, replace=False)
         themes = np.zeros((len(source), len(NAMES)), np.float32)
         themes[known] = named[source[known]]
-        guess, guessed = estimate(data, taste, profiles, themes, np.setdiff1d(known, hidden))
+        articles = article_clues(data, DATASET_DIR / "model" / WIKI_FILE)
+        untagged = set(hidden.tolist())
+        tags = data.tags
+        data.tags = [[] if row in untagged else own for row, own in enumerate(tags)]
+        others = np.setdiff1d(known, hidden)
+        guess, guessed = estimate(data, taste, profiles, themes, others, articles)
+        data.tags = tags
         match = (guess * profiles)[hidden].sum(axis=1).mean()
         right = (themes[hidden] >= 0.5)[guessed[hidden] >= CLEAR].mean()
         missing = np.flatnonzero(source < 0)
-        guess, guessed = estimate(data, taste, profiles, themes, known)
+        guess, guessed = estimate(data, taste, profiles, themes, known, articles)
         profiles[missing], themes[missing] = guess[missing], guessed[missing]
         np.savez_compressed(
             folder / PROFILE_FILE,

@@ -18,6 +18,7 @@ NOT_GENRES = {"(no genres listed)", "IMAX"}  # IMAX is a screen format, not a ge
 POSTER_BASE = "https://image.tmdb.org/t/p/w342"
 TITLES_FILE = "titles.csv"  # written by scripts/add_titles.py
 PROFILE_FILE = "profiles.npz"  # written by scripts/build_profiles.py
+WIKI_FILE = "wikipedia.jsonl"  # written by scripts/fetch_wikipedia.py
 BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 IMAGE_PATH = re.compile(r"^/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$")
 
