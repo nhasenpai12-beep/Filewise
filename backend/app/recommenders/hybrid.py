@@ -13,6 +13,7 @@ holds superstars back: fans of any film tend to like those too, so it says
 little that they liked them.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,6 +47,7 @@ KNOWN_CAP = 20_000  # being rated by more people than this adds nothing...
 STAR_DAMPING = 0.5  # handicap for superstars, which fans of any film also like
 KNOWN_VS_SEED = 4  # ...nor does being this many times better known than the seed
 SHORTLIST = 200
+PER_SERIES = 2  # how many films of one series a list may hold
 STYLE_ALIKE = 2.0  # the same three for "Similar style", next to genres and tags
 STYLE_QUALITY = 0.5
 STYLE_KNOWN = 0.1
@@ -154,9 +156,24 @@ class Recommender:
             final = self.lift_known(final, seeds, KNOWN_WEIGHT * newcomer_share(len(ratings)) ** 2)
         elif applied == "content_based":
             final = self.lift_known(final, seeds, STYLE_KNOWN)
-        order = np.argsort(-final, kind="stable")[:limit]
-        rows = [int(row) for row in order if np.isfinite(final[row])]
+        order = np.argsort(-final, kind="stable")
+        rows = self.without_extra_sequels(order[np.isfinite(final[order])], limit)
         return Ranking(applied, fallback, rows, likes, knn)
+
+    def without_extra_sequels(self, order: np.ndarray, limit: int) -> list[int]:
+        """The first `limit` movies, skipping a series once it has its share."""
+        rows: list[int] = []
+        seen: Counter[str] = Counter()
+        for row in order.tolist():
+            if len(rows) == limit:
+                break
+            series = self.data.series.get(self.data.movies[row].id)
+            if series:
+                seen[series] += 1
+                if seen[series] > PER_SERIES:
+                    continue
+            rows.append(row)
+        return rows
 
     def likeness(self, seeds: list[int], likes: list[int] | None = None) -> np.ndarray:
         """How much each movie resembles the chosen ones, and the visitor's other likes."""
