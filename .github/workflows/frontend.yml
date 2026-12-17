@@ -37,4 +37,4 @@ jobs:
       - run: bun run test
       - run: bun run build
       # Uses Microsoft Edge, which GitHub's Ubuntu machines already have.
-      - run: bun run test:e2e
+      - run: bun run test:e2e --reporter=github,list
