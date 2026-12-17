@@ -18,6 +18,7 @@ NOT_GENRES = {"(no genres listed)", "IMAX"}  # IMAX is a screen format, not a ge
 POSTER_BASE = "https://image.tmdb.org/t/p/w342"
 TITLES_FILE = "titles.csv"  # written by scripts/add_titles.py
 PROFILE_FILE = "profiles.npz"  # written by scripts/build_profiles.py
+SERIES_FILE = "series.csv"  # written by scripts/build_series.py
 WIKI_FILE = "wikipedia.jsonl"  # written by scripts/fetch_wikipedia.py
 BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 IMAGE_PATH = re.compile(r"^/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$")
@@ -81,6 +82,15 @@ def load_tmdb_ids(directory: Path) -> dict[str, str]:
     }
 
 
+def load_series(directory: Path) -> dict[str, str]:
+    """Movie id -> series id, for films that belong to a series."""
+    path = directory / SERIES_FILE
+    if not path.exists():
+        return {}
+    table = pd.read_csv(path, dtype=str)
+    return dict(zip(table["movieId"], table["seriesId"]))
+
+
 def load_profiles(directory: Path, n_movies: int) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Every film's profile, and how well each named theme fits it."""
     path = directory / PROFILE_FILE
@@ -110,6 +120,7 @@ class Dataset:
     average: np.ndarray  # plain average stars per movie (for display)
     quality: np.ndarray  # 0..1, a cautious average rating per movie
     reach: np.ndarray | None = None  # rating_count, but comparable between rating sources
+    series: dict[str, str] = field(default_factory=dict)  # movie id -> series id
     tmdb_ids: dict[str, str] = field(default_factory=dict)  # movie id -> TMDB id
     profiles: np.ndarray | None = None  # mood, theme and style, one unit-length row per movie
     themes: np.ndarray | None = None  # 0..1, how well each of themes.NAMES fits each movie
@@ -193,6 +204,7 @@ def load_dataset(directory: Path) -> Dataset:
         item_idx=item_idx,
         rating=rating,
         n_users=n_users,
+        series=load_series(directory),
         tmdb_ids=load_tmdb_ids(directory),
         profiles=profiles,
         themes=themes,
