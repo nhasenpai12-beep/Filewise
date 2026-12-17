@@ -3,24 +3,49 @@
 [![Backend tests](https://github.com/nhasenpai12-beep/Filewise/actions/workflows/backend.yml/badge.svg?branch=develop)](https://github.com/nhasenpai12-beep/Filewise/actions/workflows/backend.yml)
 [![Frontend tests](https://github.com/nhasenpai12-beep/Filewise/actions/workflows/frontend.yml/badge.svg?branch=develop)](https://github.com/nhasenpai12-beep/Filewise/actions/workflows/frontend.yml)
 
-A movie recommendation app: a Next.js App Router frontend (TypeScript, Tailwind CSS) and a Python recommendation service. Includes an accessible searchable movie selector, ranked recommendations, TMDB posters (original placeholder artwork in demo mode), filters (genre, years, length, streaming service), a watchlist, and ratings that shape the picks.
+**Pick a film you love. Get films that feel like it, not just the famous ones, and see why each was chosen.**
 
-## Branches
+![Framewise showing The Martian as the first pick for someone who chose Interstellar](docs/screenshot.png)
 
-The code is not on `main`. **Use `develop` to run the app.**
+*Demo mode, with its own placeholder artwork. The full app shows real posters.*
 
-| Branch | What it holds |
+## What you can do
+
+- Start from one film, or combine up to three
+- See why each film was picked: shared genres, moods and themes
+- Filter by genre, years, length, and the streaming services in your country
+- Open a film for its cast, trailer and where to watch it
+- Rate films, save them for later, or mark them "Not interested", with no account
+- Ask for a film in your own words in the chat
+
+## How it picks films
+
+It knows about 17,000 films and combines two questions:
+
+1. **What did fans of this film also love?** Two models, EASE and KNN, learn this from 32 million MovieLens ratings by 200,000 people.
+2. **What does this film feel like?** Each film has a profile of its mood, themes and style. Newer films have few viewer tags, so their profiles are estimated from their genres, their Wikipedia article and the films liked by the same people.
+
+The more films you rate, the more your own taste shapes the list.
+
+### The *Forrest Gump* problem
+
+The first versions recommended *Forrest Gump* for almost everything. Nearly everyone likes it, so it scores well in tests and helps nobody. Now likeness comes first, and films that everyone likes are held back. In a check on 600 well-known films, *Forrest Gump* went from 10.2% of the lists to 2.5%.
+
+### How good is it?
+
+Tested on 3,000 people whose ratings the models had never seen, using their hidden favourites:
+
+| Films rated | Picks, out of 10, that were among their favourites |
 |---|---|
-| `main` | This README and the setup files |
-| `develop` | The whole app, frontend and backend together |
-| `frontend/movie-ui` | Frontend work, one feature per commit |
-| `backend/recommender` | Backend work, one feature per commit |
+| 0 | 2.2 |
+| 5 | 3.6 |
+| 20 | 4.7 |
 
-```
-frontend/   Next.js app (src/, public/, tests/, configs)
-backend/    FastAPI recommendation and chat service
-dataset/    Film data and the trained model (you download and build these)
-```
+Fixing the *Forrest Gump* problem lowered these scores: with no ratings, it was 3.5 before. I kept the change because the lists fit the chosen film better. The real numbers are probably higher, since a good film the person never rated counts as a miss.
+
+The [backend README](https://github.com/nhasenpai12-beep/Filewise/blob/develop/backend/README.md) has the full method, the tests, and what didn't work.
+
+**Built with** Next.js, TypeScript and Tailwind CSS, and Python with FastAPI, NumPy, SciPy and scikit-learn.
 
 ## Try the demo
 
@@ -54,37 +79,19 @@ On macOS and Linux, use `.venv/bin/python` and forward slashes.
 
 **2. Frontend**, in a second terminal. Copy `frontend/.env.example` to `frontend/.env.local`, set `RECOMMENDATION_API_URL=http://127.0.0.1:8000` in it, then run `bun dev` in `frontend/`.
 
-This gives films up to 2023, without posters. Newer films, better matching, posters, trailers, streaming services and the AI chat are extra steps, and some need a free or paid API key. They are in `backend/README.md` on `develop`.
+This gives films up to 2023, without posters. Newer films, better matching, posters, trailers, streaming services and the AI chat are extra steps, and some need a free or paid API key. They are in the [backend README](https://github.com/nhasenpai12-beep/Filewise/blob/develop/backend/README.md).
 
-## Recommendation service
+## Branches
 
-Without configuration, the app shows clearly labeled demo results from a small MovieLens catalogue. The server ranks fixture films by shared genres. Hybrid and collaborative requests explicitly fall back to content-based results; ratings exclude films but do not simulate a trained preference model. Illustrations under `frontend/public/artwork/` are original SVG placeholders, not movie posters or stills. Fonts are bundled locally.
+| Branch | What it holds |
+|---|---|
+| `main` | This page and the setup files |
+| [`develop`](https://github.com/nhasenpai12-beep/Filewise/tree/develop) | The whole app. **Use this one to run it** |
+| [`frontend/movie-ui`](https://github.com/nhasenpai12-beep/Filewise/tree/frontend/movie-ui) | Frontend work, one feature per commit |
+| [`backend/recommender`](https://github.com/nhasenpai12-beep/Filewise/tree/backend/recommender) | Backend work, one feature per commit |
 
-To protect the Python service with a password, put the same `RECOMMENDATION_API_TOKEN` in `backend/.env` and `frontend/.env.local`. Restart both after changing them. The configured app starts with an empty selection and forwards requests to:
-
-- `GET {RECOMMENDATION_API_URL}/movies?q=title&limit=10`: `{ items: Movie[], fuzzy }` (`fuzzy`: only guesses at a misspelled title)
-- `GET {RECOMMENDATION_API_URL}/services?country=US`: streaming services with listings there
-- `GET/DELETE /me`, `POST /me/ratings`, `PUT/DELETE /me/ratings/{id}` and `/me/watchlist/{id}`: what one visitor saved, with their cookie's random ID in `X-Visitor`
-- `POST {RECOMMENDATION_API_URL}/recommendations`: request and response schemas in `frontend/src/lib/types.ts`.
-
-Requests include `seedMovieIds` (1 to 3), optional `filters`, `method`, `limit`, integer 1–5 `ratings`, and `excludeRated`. Responses include `seedMovies`, `requestedMethod`, `appliedMethod`, `fallbackReason`, `isDemo`, and ordered `items`, each with a movie, rank, and supported reasons. Methods are `hybrid`, `content_based`, and `collaborative`. The service owns ranking and cold-start decisions; method fallbacks must include a reason. Credentials remain server-side. Service errors surface in the UI and never silently switch to demo data.
-
-Ratings and the watchlist are saved by the service under a random ID in an httpOnly cookie, made on the first save. Ratings kept in the browser by older versions are copied over once. In demo mode everything stays in browser storage. Changing inputs does not replace displayed results until submission; Retry resends the failed request.
-
-## Tests
-
-GitHub runs all of these on every push. In `backend/`, run `.venv\Scripts\python -m pytest`. In `frontend/`:
-
-```sh
-bun run lint
-bun run typecheck
-bun run test
-bun run build
-bun run test:e2e
-```
-
-Browser tests use installed Microsoft Edge through Playwright and start two production servers: port 3100 in demo mode, and 3101 in connected mode with test answers. They never reach the real backend. Run `bun run build` first. Change `channel` in `frontend/playwright.config.ts` if using another installed browser. Tests cover responsive widths, keyboard search, filters, the watchlist, saving and undoing, ratings, loading, retries, empty results, failed artwork, and search errors.
+GitHub runs the tests on every push: 82 for the backend, and 22 unit and 26 browser tests for the frontend.
 
 ## Data and licences
 
-Ratings come from MovieLens and, for newer films, Letterboxd, with film lists from IMDb. All are for non-commercial use, so this project is too. Facts come from Wikidata, plots from Wikipedia, and posters and details from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+Ratings come from MovieLens and, for newer films, Letterboxd, with film lists from IMDb. All are for non-commercial use, so this project is too. Facts come from Wikidata, plots from Wikipedia, and posters and details from TMDB. Where-to-watch listings come from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB.
