@@ -1,4 +1,4 @@
-"""What visitors save: their ratings and watchlist, in a small SQLite database.
+"""What visitors save: their ratings, watchlist and hidden films, in a small SQLite database.
 
 There are no accounts. The frontend gives each browser a long random id in a
 cookie and sends it here; only a hash of it is stored, with no name, email or
@@ -11,7 +11,8 @@ import threading
 import time
 from pathlib import Path
 
-MAX_SAVED = 500  # ratings, and films on a watchlist, per visitor
+MAX_SAVED = 500  # per visitor and list
+LISTS = ("watchlist", "hidden")  # films without stars
 KEEP_SECONDS = 365 * 24 * 60 * 60  # forget visitors who haven't been back for a year
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS visitors (
@@ -27,6 +28,12 @@ CREATE TABLE IF NOT EXISTS ratings (
     PRIMARY KEY (visitor, movie_id)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS watchlist (
+    visitor INTEGER NOT NULL REFERENCES visitors(id) ON DELETE CASCADE,
+    movie_id TEXT NOT NULL,
+    saved_at INTEGER NOT NULL,
+    PRIMARY KEY (visitor, movie_id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS hidden (
     visitor INTEGER NOT NULL REFERENCES visitors(id) ON DELETE CASCADE,
     movie_id TEXT NOT NULL,
     saved_at INTEGER NOT NULL,
@@ -76,12 +83,12 @@ class VisitorStore:
         )
         return self._find(token)
 
-    def saved(self, token: str) -> tuple[dict[str, int], list[str]]:
-        """Ratings (oldest first) and the watchlist (newest first)."""
+    def saved(self, token: str) -> tuple[dict[str, int], list[str], list[str]]:
+        """Ratings (oldest first), then the watchlist and hidden films (newest first)."""
         with self._lock, self._db:
             visitor = self._find(token)
             if visitor is None:
-                return {}, []
+                return {}, [], []
             self._db.execute(
                 "UPDATE visitors SET last_seen = ? WHERE id = ?", (int(time.time()), visitor)
             )
@@ -89,11 +96,18 @@ class VisitorStore:
                 "SELECT movie_id, stars FROM ratings WHERE visitor = ? ORDER BY saved_at, movie_id",
                 (visitor,),
             ).fetchall()
-            watchlist = self._db.execute(
-                "SELECT movie_id FROM watchlist WHERE visitor = ? ORDER BY saved_at DESC, movie_id",
-                (visitor,),
-            ).fetchall()
-        return dict(ratings), [movie_id for (movie_id,) in watchlist]
+            watchlist, hidden = (
+                [
+                    movie_id
+                    for (movie_id,) in self._db.execute(
+                        f"SELECT movie_id FROM {name} WHERE visitor = ?"
+                        " ORDER BY saved_at DESC, movie_id",
+                        (visitor,),
+                    )
+                ]
+                for name in LISTS
+            )
+        return dict(ratings), watchlist, hidden
 
     def rate(self, token: str, ratings: dict[str, int], replace: bool = True) -> None:
         """Save ratings. With replace=False, ones already saved are left as they are."""
@@ -111,14 +125,16 @@ class VisitorStore:
             )
             self._check_room("ratings", visitor)
 
-    def watch_later(self, token: str, movie_id: str) -> None:
+    def add(self, token: str, name: str, movie_id: str) -> None:
+        """Put a film on the watchlist or among the hidden ones."""
+        assert name in LISTS
         with self._lock, self._db:
             visitor = self._find_or_add(token)
             self._db.execute(
-                "INSERT INTO watchlist VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                f"INSERT INTO {name} VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
                 (visitor, movie_id, time.time_ns()),
             )
-            self._check_room("watchlist", visitor)
+            self._check_room(name, visitor)
 
     def _check_room(self, table: str, visitor: int) -> None:
         count = self._db.execute(
@@ -128,7 +144,7 @@ class VisitorStore:
             raise ListFull  # undoes the insert
 
     def remove(self, token: str, table: str, movie_id: str) -> None:
-        assert table in ("ratings", "watchlist")
+        assert table in ("ratings", *LISTS)
         with self._lock, self._db:
             visitor = self._find(token)
             if visitor is not None:

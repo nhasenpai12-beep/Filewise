@@ -112,6 +112,10 @@ class Dataset:
         if self.reach is None:
             self.reach = self.rating_count
 
+    def rows(self, movie_ids: list[str]) -> list[int]:
+        """Row numbers of the movies we have."""
+        return [self.index_of[m] for m in movie_ids if m in self.index_of]
+
 
 def load_dataset(directory: Path) -> Dataset:
     movies_df = pd.read_csv(directory / "movies.csv", dtype={"movieId": str})

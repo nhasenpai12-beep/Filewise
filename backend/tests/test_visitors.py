@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import visitors
 from app.main import create_app
 from app.visitors import VisitorStore
-from tests.test_api import AUTH, MOVIES, RATINGS, TAGS, TOKEN
+from tests.test_api import AUTH, MOVIES, RATINGS, TAGS, TOKEN, recommend
 
 ANN, BEN = ({**AUTH, "X-Visitor": letter * 43} for letter in "AB")
 
@@ -61,6 +61,25 @@ def test_import_keeps_newer_ratings_and_skips_unknown_films(client):
     assert {r["movie"]["id"]: r["rating"] for r in body["ratings"]} == {"1": 5, "2": 3}
 
 
+def test_hidden_films_are_saved_and_never_recommended(client):
+    client.put("/me/hidden/2", headers=ANN)
+    client.put("/me/watchlist/3", headers=ANN)
+    body = client.get("/me", headers=ANN).json()
+    assert [movie["id"] for movie in body["hidden"]] == ["2"]
+    assert [movie["id"] for movie in body["watchlist"]] == ["3"]
+
+    def picks(**extra):
+        reply = recommend(client, seedMovieIds=["1"], method="content_based", limit=12, **extra)
+        return {item["movie"]["id"] for item in reply.json()["items"]}
+
+    assert "2" in picks()
+    assert "2" not in picks(hiddenMovieIds=["2", "404"])
+
+    client.delete("/me/hidden/2", headers=ANN)
+    assert client.get("/me", headers=ANN).json()["hidden"] == []
+    assert client.put("/me/secrets/2", headers=ANN).status_code == 422
+
+
 def test_bad_requests(client):
     assert client.get("/me", headers=AUTH).status_code == 422
     assert client.get("/me", headers={**AUTH, "X-Visitor": "short"}).status_code == 422
@@ -84,7 +103,7 @@ def test_database_survives_a_restart_and_holds_no_visitor_id(tmp_path, monkeypat
     store.rate("secret-id", {"1": 4})
     store.close()
     store = VisitorStore(path)
-    assert store.saved("secret-id") == ({"1": 4}, [])
+    assert store.saved("secret-id") == ({"1": 4}, [], [])
     store.close()
     assert b"secret-id" not in path.read_bytes()
 

@@ -95,6 +95,7 @@ class Recommender:
         limit: int,
         exclude_rated: bool = True,
         allowed: np.ndarray | None = None,
+        hidden: list[int] = [],
     ) -> Ranking:
         """The best movies for someone who chose `seeds`, among `allowed` ones if given."""
         seeds = [seeds] if isinstance(seeds, int) else list(seeds)
@@ -102,6 +103,7 @@ class Recommender:
         if allowed is not None:
             candidates &= allowed
         candidates[seeds] = False
+        candidates[hidden] = False
         if exclude_rated:
             candidates[[row for row, _ in ratings]] = False
         likes = list(dict.fromkeys([*seeds, *(row for row, stars in ratings if stars >= LIKED)]))
@@ -205,6 +207,7 @@ class Recommender:
             request.limit,
             request.exclude_rated,
             film_filter.allowed(request.filters) if film_filter else None,
+            self.data.rows(request.hidden_movie_ids),
         )
         alike = [self.content.similarity(seed) for seed in seeds]
 

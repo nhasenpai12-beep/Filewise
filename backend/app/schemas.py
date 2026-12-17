@@ -42,6 +42,7 @@ class RecommendationRequest(CamelModel):
     limit: int = Field(default=4, ge=1, le=12)
     ratings: list[Rating] = Field(default_factory=list, max_length=500)
     exclude_rated: bool = True
+    hidden_movie_ids: list[str] = Field(default_factory=list, max_length=500)  # never shown
     filters: RecommendationFilters = Field(default_factory=RecommendationFilters)
 
     @field_validator("seed_movie_ids")
@@ -101,6 +102,7 @@ class SavedRating(CamelModel):
 class SavedResponse(CamelModel):
     ratings: list[SavedRating] = []
     watchlist: list[Movie] = []
+    hidden: list[Movie] = []
 
 
 class Stars(CamelModel):
