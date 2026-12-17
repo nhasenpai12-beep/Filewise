@@ -23,10 +23,12 @@ The steps above give films up to 2023. These add about 4,650 more, mostly up to 
 .venv\Scripts\python scripts\add_recent_films.py
 .venv\Scripts\python scripts\add_titles.py                  # "Avengers: Endgame", not "Infinity War - Part II"
 .venv\Scripts\python scripts\download_data.py ml-25m        # the tag genome, 250 MB
-.venv\Scripts\python scripts\build_profiles.py              # 10 to 20 minutes
+.venv\Scripts\python scripts\fetch_wikipedia.py             # plots and facts, about 40 minutes, can be resumed
+.venv\Scripts\python scripts\build_series.py                # which films are sequels, seconds
+.venv\Scripts\python scripts\build_profiles.py              # about 4 minutes
 ```
 
-The IMDb and Letterboxd files are for personal, non-commercial use. Without these steps the server still works, with fewer films and weaker matches.
+The IMDb and Letterboxd files are for personal, non-commercial use. Facts come from Wikidata (public domain) and plots from English Wikipedia (CC BY-SA 4.0); the text is only used to learn what a film is like and is never shown. Without these steps the server still works, with fewer films and weaker matches.
 
 ## Posters (optional)
 
@@ -49,9 +51,9 @@ TMDB lists which services have a film but not direct links to it there, so the p
 
 `scripts\fetch_watch.py` collects which services stream which film, in every country, into `dataset/model/watch.npz`. Listings change all the time, so **run it again every week or two** and restart the backend. The site shows the date of the last run. A film with an unknown year or length is left out when that filter is on.
 
-## Visitors' ratings and watchlists
+## Visitors' ratings, watchlists and hidden films
 
-They are kept in a SQLite file, `backend/var/visitors.db` (or `VISITOR_DB`). There are no accounts: the frontend keeps a random ID in a cookie and sends it as `X-Visitor`. The database stores only a hash of it, with no name, email or IP address. Visitors can delete everything from the page, and are forgotten after a year away.
+They are kept in a SQLite file, `backend/var/visitors.db` (or `VISITOR_DB`). There are no accounts: the frontend keeps a random ID in a cookie and sends it as `X-Visitor`. The database stores only a hash of it, with no name, email or IP address. Films marked "Not interested" are left out of every list and of the chat. Visitors can delete everything from the page, and are forgotten after a year away.
 
 **Back this file up**, since nothing else can recreate it. Use `sqlite3 visitors.db ".backup copy.db"`, or copy the `var/` folder while the server is stopped.
 
@@ -108,7 +110,9 @@ The models learn from MovieLens 32M: about 32 million ratings from 200,000 viewe
 - **EASE** learns a weight between every pair of movies so that each viewer's films can be rebuilt from their other films. Liked films (4★+) count extra. It is trained twice: with heavy denoising, for visitors with few ratings, and with light denoising, for visitors with many.
 - **KNN** links movies liked by the same people (cosine similarity between their sets of fans). Each movie you like votes for its neighbours.
 - **Content** compares genres (70%) and viewer tags (30%) with the chosen movie.
-- **Alike** compares mood, theme and style, using MovieLens' tag genome (1,128 scored tags per film) with fame and quality taken out. Films the genome leaves out get an estimated profile. Hiding known profiles and estimating them gives a 0.79 match out of 1.
+- **Alike** compares mood, theme and style, using MovieLens' tag genome (1,128 scored tags per film) with fame and quality taken out. Films the genome leaves out get an estimated profile, from their genres, tags, Wikipedia article and the films liked by the same viewers. Hiding known profiles and estimating them without tags, as for newer films, gives a 0.79 match out of 1 (0.74 without the articles).
+- **Reasons** name up to three themes two films share, from the hand-picked list in `app/themes.py`. A theme must clearly fit both. For films outside the genome themes are estimated too, and 93% of those shown are right.
+- **Series:** a list holds at most two films of one series (`PER_SERIES`). This moved precision by 0.002 at most.
 
 | Method | What it uses |
 |---|---|
@@ -121,6 +125,8 @@ The models learn from MovieLens 32M: about 32 million ratings from 200,000 viewe
 - We also tried a trained re-ranker (gradient boosting over all the scores). It scored higher (0.345 → 0.418 with 0 ratings, on the tuning viewers), but off-genre picks went from 8% to 23% and lists overlapped four times as much. Corrected for both, the gain was gone, so it isn't used.
 - If the viewers' ratings say nothing about a movie, requests fall back to content-based and explain why in `fallbackReason`.
 - A folder with a plain `ratings.csv` and no trained model (such as `ml-latest-small`, via `MOVIELENS_DIR`) also works: the server learns from it at startup.
+
+- When the chosen film is from 2019 or later, Hybrid counts likeness 1.5 times as much (`ALIKE_WEIGHT_RECENT`). People who rate recent films tend to have all seen the same hits, so *Oppenheimer* used to lead to *Dune* rather than to *Frost/Nixon*.
 
 ## Evaluate
 
@@ -154,7 +160,7 @@ Precision only asks "is this a film the viewer also liked?". Nearly everyone lik
 
 Among the 600 best-known films, *Forrest Gump* appeared in 10.2% of the lists before and 2.5% with these settings. "Fans also liked" still gives the high-precision version. Similar style went from 0.068 to 0.112. The settings are the constants at the top of `app/recommenders/hybrid.py`; `ALIKE_WEIGHT` and `STAR_DAMPING` move the balance.
 
-`scripts/evaluate_recent.py` checks the added films on 600 unseen Letterboxd viewers (first run `add_recent_films.py --holdout` and `build_profiles.py`). Having them available changes precision by -0.03 to +0.02. The one drop is for a visitor with no ratings who picks an added film (0.427 → 0.396).
+`scripts/evaluate_recent.py` checks the added films on 600 unseen Letterboxd viewers (first run `add_recent_films.py --holdout` and `build_profiles.py`). Having them available changes precision by -0.03 to +0.02. The one drop is for a visitor with no ratings who picks an added film (0.401 → 0.377). Counting likeness more for recent films costs some precision there as well: 0.421 → 0.389 with no ratings, 0.620 → 0.610 with 20.
 
 With 0 ratings, always showing the most popular films scores slightly higher (0.359), but then every visitor sees the same list. Scores can't be compared between rows, because the number of hidden films differs.
 
