@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="700" viewBox="0 0 1600 700">
+<defs>
+<linearGradient id="sky" x2="0.8" y2="1"><stop stop-color="#251c1a"/><stop offset=".5" stop-color="#8f6450"/><stop offset="1" stop-color="#dcb58b"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#f9d8ae" stop-opacity=".7"/><stop offset="1" stop-color="#d7a078" stop-opacity="0"/></radialGradient>
+<linearGradient id="sand" x2=".7" y2="1"><stop stop-color="#be8b61"/><stop offset="1" stop-color="#664536"/></linearGradient>
+<linearGradient id="rock"><stop stop-color="#b9825d"/><stop offset="1" stop-color="#493027"/></linearGradient>
+<filter id="texture"><feTurbulence type="fractalNoise" baseFrequency=".45" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".10"/></feComponentTransfer><feBlend in="SourceGraphic" mode="soft-light"/></filter>
+</defs>
+<g filter="url(#texture)"><path fill="url(#sky)" d="M0 0h1600v700H0z"/><ellipse cx="1210" cy="160" rx="650" ry="470" fill="url(#sun)"/>
+<path d="M0 360 70 344 120 327 205 345 270 291 320 276 356 304 430 281 486 326 550 299 620 318 716 270 798 307 890 290 970 321 1050 299 1130 338 1210 315 1322 339 1424 288 1518 310 1600 273V700H0Z" fill="#89634e" opacity=".6"/>
+<path d="M0 468Q320 318 610 403T1190 378T1600 378V700H0Z" fill="#ad7b54"/>
+<path d="M0 540Q320 378 720 474T1600 414V700H0Z" fill="url(#sand)"/>
+<path d="M1000 460Q1250 366 1600 406M750 539Q1140 434 1600 474M650 621Q1090 499 1600 555" stroke="#e7bd8a" stroke-opacity=".14" stroke-width="3" fill="none"/>
+<path d="m1370 291 15-132 32-71 18 18 21 99 33 49 10 92 37 27 64 24v79l-269-5 20-72z" fill="url(#rock)"/>
+<path d="m1402 171 15-83 18 18 21 99 33 49 10 92-44-31-19-114z" fill="#d09c6c" opacity=".44"/>
+<path d="m1502 364 17-101 25-72 25 35 9 65 22 28v122Z" fill="#70503a"/>
+<path d="m900 572 17 3 52 20 1 7-73-17" fill="#4e3429" opacity=".6"/>
+<g transform="translate(900 480)"><ellipse cx="9" cy="10" rx="12" ry="14" fill="#e1d6bc"/><path d="M0 6q10-9 20 0v10H0Z" fill="#55483e"/><path d="m-5 26 27-1 5 37-31 1Z" fill="#d7cbb2"/><path d="m-7 27-8 35 7 3 10-30m20-9 11 33-6 3-11-24" fill="#c5bba5"/><path d="m0 61-3 32 9 1 5-31m5 0 4 30 9-2-2-30" fill="#c5bba5"/><path d="M-9 28v30h7V28" fill="#f2e0c2"/><rect x="3" y="31" width="14" height="15" rx="2" fill="#9b7d63"/></g>
+<path d="M0 650Q300 531 650 631T1600 609V700H0Z" fill="#594034" opacity=".36"/></g></svg>
