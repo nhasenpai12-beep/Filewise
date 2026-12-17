@@ -1,0 +1,10 @@
+# Ignore artifacts:
+build
+coverage
+.next
+node_modules
+bun.lock
+test-results
+playwright-report
+next-env.d.ts
+.pytest_cache
