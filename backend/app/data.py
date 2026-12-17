@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .schemas import Movie
+from .themes import NAMES
 
 TITLE_WITH_YEAR = re.compile(r"^(.*?)\s*\((\d{4})\)\s*$")
 TRAILING_ARTICLE = re.compile(r"^(.*?), (The|A|An)( \(.*\))?$")
@@ -79,15 +80,18 @@ def load_tmdb_ids(directory: Path) -> dict[str, str]:
     }
 
 
-def load_profiles(directory: Path, n_movies: int) -> np.ndarray | None:
+def load_profiles(directory: Path, n_movies: int) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """Every film's profile, and how well each named theme fits it."""
     path = directory / PROFILE_FILE
     if not path.exists():
-        return None
+        return None, None
     with np.load(path) as file:
         profiles = file["profiles"].astype(np.float32)
+        named = "themes" in file and file["theme_names"].tolist() == NAMES
+        themes = file["themes"].astype(np.float32) if named else None
     if len(profiles) != n_movies:
         raise ValueError(f"{PROFILE_FILE} and movies.csv don't match. Run scripts/build_profiles.py.")
-    return profiles
+    return profiles, themes
 
 
 @dataclass
@@ -107,6 +111,7 @@ class Dataset:
     reach: np.ndarray | None = None  # rating_count, but comparable between rating sources
     tmdb_ids: dict[str, str] = field(default_factory=dict)  # movie id -> TMDB id
     profiles: np.ndarray | None = None  # mood, theme and style, one unit-length row per movie
+    themes: np.ndarray | None = None  # 0..1, how well each of themes.NAMES fits each movie
 
     def __post_init__(self) -> None:
         if self.reach is None:
@@ -176,6 +181,7 @@ def load_dataset(directory: Path) -> Dataset:
         n_users = len(users)
         totals = rating_stats(item_idx, rating, len(movies))
 
+    profiles, themes = load_profiles(directory, len(movies))
     return Dataset(
         movies=movies,
         index_of=index_of,
@@ -187,7 +193,8 @@ def load_dataset(directory: Path) -> Dataset:
         rating=rating,
         n_users=n_users,
         tmdb_ids=load_tmdb_ids(directory),
-        profiles=load_profiles(directory, len(movies)),
+        profiles=profiles,
+        themes=themes,
         **totals,
     )
 

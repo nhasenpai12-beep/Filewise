@@ -25,6 +25,7 @@ from ..schemas import (
     RecommendationRequest,
     RecommendationResponse,
 )
+from ..themes import SharedThemes
 from .alike import AlikeModel
 from .content import ContentModel
 from .ease import EaseModel
@@ -83,6 +84,7 @@ class Recommender:
         self.eligible = data.rating_count >= min_ratings
         self.content = ContentModel(data)
         self.alike = AlikeModel(data.profiles) if data.profiles is not None else None
+        self.themes = SharedThemes(data.themes) if data.themes is not None else None
         self.knn = KnnModel(taste.knn, taste.fan_share, taste.fan_count)
         self.ease_few = EaseModel(taste.ease_few)
         self.ease_many = EaseModel(taste.ease_many)
@@ -188,6 +190,15 @@ class Recommender:
                 return f"Liked by viewers who also liked {title(source)}"
         return None
 
+    def in_common(self, seeds: list[int], row: int) -> str | None:
+        """The moods and themes this movie shares with the closest chosen one."""
+        if self.themes is None:
+            return None
+        shared = [(*self.themes.between(seed, row), seed) for seed in seeds]
+        names, _, seed = max(shared, key=lambda item: item[1])
+        source = f" with {self.data.movies[seed].title}" if len(seeds) > 1 else ""
+        return f"In common{source}: {', '.join(names)}" if names else None
+
     def recommend(
         self, request: RecommendationRequest, film_filter: FilmFilter | None = None
     ) -> RecommendationResponse:
@@ -214,12 +225,15 @@ class Recommender:
         items = []
         for rank, row in enumerate(result.rows, start=1):
             seed = seeds[int(np.argmax([scores[row] for scores in alike]))]
+            common = self.in_common(seeds, row)
             if result.applied == "content_based":
-                reasons = self.content.reasons(seed, row, True, len(seeds) > 1)
+                reasons = self.content.reasons(seed, row, common is None, len(seeds) > 1)
+                reasons.append(common)
             elif result.applied == "collaborative":
                 reasons = [self.why(result, row)]
             else:
-                reasons = self.content.reasons(seed, row, False, len(seeds) > 1)[:1]
+                genres = self.content.reasons(seed, row, False, len(seeds) > 1)[:1]
+                reasons = [common] if common else genres
                 reasons.append(self.why(result, row))
             reasons = [reason for reason in reasons if reason]
             count = int(self.data.rating_count[row])
