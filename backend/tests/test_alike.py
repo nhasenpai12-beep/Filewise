@@ -45,3 +45,20 @@ def test_profiles_must_match_the_films(folder):
     np.savez(folder / "profiles.npz", profiles=np.zeros((2, 2), np.float16))
     with pytest.raises(ValueError, match="build_profiles"):
         load_dataset(folder)
+
+
+@pytest.mark.parametrize(("year", "first"), [(2010, "Fans"), (2022, "Alike")])
+def test_likeness_counts_more_for_recent_films(tmp_path, monkeypatch, year, first):
+    """Fans of the chosen film prefer one film; the other one resembles it."""
+    monkeypatch.setattr("app.recommenders.hybrid.ALIKE_WEIGHT", 0)
+    (tmp_path / "movies.csv").write_text(
+        f"movieId,title,genres\n1,Chosen ({year}),Drama\n2,Fans ({year}),Drama\n3,Alike ({year}),Drama\n"
+    )
+    (tmp_path / "ratings.csv").write_text(
+        "userId,movieId,rating,timestamp\n"
+        + "".join(f"{user},{film},5,0\n" for user in range(30) for film in (1, 2))
+        + "".join(f"{user},3,5,0\n" for user in range(20, 40))
+    )
+    np.savez(tmp_path / "profiles.npz", profiles=np.array([[1, 0], [0, 1], [1, 0]], np.float16))
+    data = load_dataset(tmp_path)
+    assert data.movies[Recommender(data).rank(0, [], "hybrid", 1).rows[0]].title == first
