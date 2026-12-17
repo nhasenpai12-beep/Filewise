@@ -29,7 +29,7 @@ The more films you rate, the more your own taste shapes the list.
 
 ### The *Forrest Gump* problem
 
-The first versions recommended *Forrest Gump* for almost everything. Nearly everyone likes it, so it scores well in tests and helps nobody. Now likeness comes first, and films that everyone likes are held back. In a check on 600 well-known films, *Forrest Gump* went from 10.2% of the lists to 2.5%.
+Earlier versions kept recommending *Forrest Gump*, whatever film you chose. Nearly everyone likes it, so it scores well in tests and helps nobody. Now likeness comes first, and films that everyone likes are held back. In a check on 600 well-known films, *Forrest Gump* went from 10.2% of the lists to 2.5%.
 
 ### How good is it?
 
