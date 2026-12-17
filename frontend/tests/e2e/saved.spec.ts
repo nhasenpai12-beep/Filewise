@@ -8,7 +8,11 @@ const film = (id: string, title: string) => ({
   posterUrl: "/artwork/arrival.svg",
 });
 const FILMS = [film("1", "First"), film("2", "Second"), film("3", "Third")];
-type Saved = { ratings: Record<string, number>; watchlist: string[] };
+type Saved = {
+  ratings: Record<string, number>;
+  watchlist: string[];
+  hidden?: string[];
+};
 
 /** A stand-in for the service: remembers films the way the database does. */
 async function connect(page: Page, saved: Saved) {
@@ -20,6 +24,7 @@ async function connect(page: Page, saved: Saved) {
       rating,
     })),
     watchlist: saved.watchlist.map((id) => FILMS.find((m) => m.id === id)),
+    hidden: (saved.hidden ?? []).map((id) => FILMS.find((m) => m.id === id)),
   });
   await page.route(/\/api\/me/, (route) => {
     const request = route.request();
@@ -31,11 +36,15 @@ async function connect(page: Page, saved: Saved) {
         saved.ratings[item.movieId] ??= item.rating;
     else if (method === "PUT" && list === "ratings")
       saved.ratings[id] = request.postDataJSON().rating;
+    else if (method === "PUT" && list === "hidden")
+      saved.hidden = [id, ...(saved.hidden ?? [])];
     else if (method === "PUT") saved.watchlist.unshift(id);
     else if (method === "DELETE" && !list)
       Object.assign(saved, { ratings: {}, watchlist: [] });
     else if (method === "DELETE" && list === "ratings")
       delete saved.ratings[id];
+    else if (method === "DELETE" && list === "hidden")
+      saved.hidden = saved.hidden?.filter((other) => other !== id);
     else if (method === "DELETE")
       saved.watchlist = saved.watchlist.filter((other) => other !== id);
     return method === "GET" || method === "POST"
@@ -121,6 +130,54 @@ test.describe("connected service", () => {
     await page.getByRole("button", { name: "Yes, delete everything" }).click();
     await expect.poll(() => saved).toEqual({ ratings: {}, watchlist: [] });
     await expect(page.getByText("1 rated")).toHaveCount(0);
+  });
+
+  test("a film marked not interested goes, is replaced, and can return", async ({
+    page,
+  }) => {
+    const saved: Saved = { ratings: {}, watchlist: [] };
+    const { requests } = await connect(page, saved);
+    await page.goto("/");
+    await choose(page, "A movie you love", "First");
+    await recommend(page);
+    const second = page.getByRole("heading", { name: "Second" });
+    await expect(second).toBeVisible();
+    const replacement = film("4", "Fourth");
+    await page.route("**/api/recommendations", (route) => {
+      const body = route.request().postDataJSON();
+      requests.push(body);
+      return route.fulfill({
+        json: {
+          seedMovies: [FILMS[0]],
+          requestedMethod: "hybrid",
+          appliedMethod: "hybrid",
+          isDemo: false,
+          items: [FILMS[2], replacement].map((movie, i) => ({
+            movie,
+            rank: i + 1,
+            reasons: ["Drama"],
+          })),
+        },
+      });
+    });
+    const hide = page.getByRole("button", { name: "Not interested: Second" });
+    await hide.click();
+    await expect(second).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Fourth" })).toBeVisible();
+    expect(requests.at(-1)!.hiddenMovieIds).toEqual(["2"]);
+    await expect.poll(() => saved.hidden).toEqual(["2"]);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(second).toBeVisible();
+    await expect.poll(() => saved.hidden).toEqual([]);
+
+    await hide.click();
+    await expect.poll(() => saved.hidden).toEqual(["2"]);
+    await page.reload();
+    await page.getByText("Films you’re not interested in (1)").click();
+    await page.getByRole("button", { name: "Show Second again" }).click();
+    await expect.poll(() => saved.hidden).toEqual([]);
+    await expect(page.getByText("not interested in (")).toHaveCount(0);
   });
 
   test("ratings from before the database are brought along once", async ({
@@ -253,7 +310,11 @@ test.describe("connected service", () => {
 test("the real save route guards its cookie", async ({ request }) => {
   const url = "http://localhost:3101/api/me";
   const empty = await request.get(url);
-  expect(await empty.json()).toEqual({ ratings: [], watchlist: [] });
+  expect(await empty.json()).toEqual({
+    ratings: [],
+    watchlist: [],
+    hidden: [],
+  });
   expect(empty.headers()["set-cookie"]).toBeUndefined();
   const foreign = await request.put(`${url}/watchlist/1`, {
     headers: { "Sec-Fetch-Site": "cross-site" },
@@ -274,4 +335,16 @@ test("the demo keeps a watchlist in the browser", async ({ page }) => {
   await page.getByText("Filters", { exact: true }).click();
   await expect(page.getByLabel("Length")).toHaveCount(0);
   await expect(page.getByText("saved in this browser only")).toBeVisible();
+});
+
+test("the demo remembers films you are not interested in", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Not interested: The Martian" })
+    .click();
+  const film = page.getByRole("button", { name: "More like The Martian" });
+  await expect(film).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("not interested in (1)")).toBeVisible();
+  await expect(film).toHaveCount(0);
 });

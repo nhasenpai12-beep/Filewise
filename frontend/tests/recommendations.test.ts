@@ -17,6 +17,7 @@ const input: RecommendationRequest = {
   limit: 4,
   ratings: [],
   excludeRated: true,
+  hiddenMovieIds: [],
 };
 
 test("demo matches the contract, keeps the example order and reports its fallback", () => {
@@ -47,6 +48,15 @@ test("rated movies and the seed are excluded on the server, including when all f
     }).items.length,
     0,
   );
+});
+
+test("films marked not interested are excluded", () => {
+  const items = mockRecommendations({
+    ...input,
+    hiddenMovieIds: ["134130"],
+  }).items;
+  assert.equal(items.length, 4);
+  assert.ok(items.every((item) => item.movie.id !== "134130"));
 });
 
 test("invalid ratings and duplicate IDs are rejected", () => {

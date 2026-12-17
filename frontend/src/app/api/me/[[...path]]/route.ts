@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { callService, ServiceError } from "@/lib/service";
 import { clientId, createRateLimiter, tooManyRequests } from "@/lib/rate-limit";
 
-// A visitor's ratings and watchlist. There are no accounts: the browser holds a
+// A visitor's ratings, watchlist and hidden films. There are no accounts: the browser holds a
 // random id in a cookie scripts can't read, made the first time they save something.
 const COOKIE = "framewise_visitor";
 const VISITOR = /^[A-Za-z0-9_-]{43}$/;
@@ -13,8 +13,8 @@ const ALLOWED: [method: string, path: RegExp][] = [
   ["GET", /^$/],
   ["DELETE", /^$/],
   ["POST", /^ratings$/],
-  ["PUT", /^(ratings|watchlist)\/[\w-]{1,40}$/],
-  ["DELETE", /^(ratings|watchlist)\/[\w-]{1,40}$/],
+  ["PUT", /^(ratings|watchlist|hidden)\/[\w-]{1,40}$/],
+  ["DELETE", /^(ratings|watchlist|hidden)\/[\w-]{1,40}$/],
 ];
 const limiter = createRateLimiter({ limit: 120, windowMs: 60_000 });
 
@@ -41,7 +41,7 @@ async function handle(
   const known = cookie && VISITOR.test(cookie) ? cookie : null;
   const adds = method === "PUT" || method === "POST";
   if (!known && method === "GET")
-    return NextResponse.json({ ratings: [], watchlist: [] });
+    return NextResponse.json({ ratings: [], watchlist: [], hidden: [] });
   if (!known && !adds) return new NextResponse(null, { status: 204 });
   const visitor = known ?? randomBytes(32).toString("base64url");
   const body = adds ? await request.text() : undefined;

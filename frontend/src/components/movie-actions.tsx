@@ -1,4 +1,4 @@
-import { Bookmark, Sparkles } from "lucide-react";
+import { Bookmark, EyeOff, Sparkles } from "lucide-react";
 import { movieGenres } from "@/lib/format";
 import type { Movie } from "@/lib/types";
 import { StarRating } from "./rating-preferences";
@@ -8,6 +8,8 @@ export type MovieActionHandlers = {
   onRate: (movie: Movie, rating: number) => void;
   inWatchlist: (movieId: string) => boolean;
   onWatchLater: (movie: Movie, later: boolean) => void;
+  isHidden: (movieId: string) => boolean;
+  onHide: (movie: Movie, hide: boolean) => void;
   onMoreLikeThis: (movie: Movie) => void;
   onOpenDetails: (movie: Movie) => void;
   disabled: boolean;
@@ -62,10 +64,13 @@ export function MovieActions({
   onRate,
   inWatchlist,
   onWatchLater,
+  isHidden,
+  onHide,
   onMoreLikeThis,
   disabled,
 }: Omit<MovieActionHandlers, "onOpenDetails"> & { movie: Movie }) {
   const later = inWatchlist(movie.id);
+  const hidden = isHidden(movie.id);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <button
@@ -91,6 +96,22 @@ export function MovieActions({
           size={18}
           strokeWidth={1.5}
           className={later ? "fill-rating text-rating" : ""}
+          aria-hidden="true"
+        />
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-pressed={hidden}
+        aria-label={`Not interested: ${movie.title}`}
+        title={hidden ? "Show this film again" : "Not interested"}
+        onClick={() => onHide(movie, !hidden)}
+        className="btn btn--icon"
+      >
+        <EyeOff
+          size={18}
+          strokeWidth={1.5}
+          className={hidden ? "text-accent" : ""}
           aria-hidden="true"
         />
       </button>

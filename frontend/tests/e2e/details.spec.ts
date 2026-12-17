@@ -15,7 +15,7 @@ test.describe("connected service", () => {
   async function open(page: Page) {
     const asked: string[] = [];
     await page.route("**/api/me", (route) =>
-      route.fulfill({ json: { ratings: [], watchlist: [] } }),
+      route.fulfill({ json: { ratings: [], watchlist: [], hidden: [] } }),
     );
     await page.route("**/api/movies?**", (route) =>
       route.fulfill({ json: { items: FILMS } }),

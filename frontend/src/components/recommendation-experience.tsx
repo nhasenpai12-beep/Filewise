@@ -31,6 +31,7 @@ import { MovieDetails } from "./movie-details";
 import { STEP_MS } from "./loading-steps";
 
 const RESULT_LIMIT = 12;
+const UNDO_MS = 10_000;
 const CATALOG_SIZE = "17,000";
 /** The steps the service really runs for this request, shown while it works. */
 function stepsFor(
@@ -99,17 +100,22 @@ export function RecommendationExperience({
     request: RecommendationRequest;
     seeds: Movie[];
   } | null>(null);
+  const topUp = useRef<AbortController | null>(null);
+  const [justHidden, setJustHidden] = useState<Movie | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const loading = status === "loading";
   const ratingByMovie = new Map(
     ratings.map((item) => [item.movieId, item.rating]),
   );
+  const hiddenIds = saved.hidden.map((movie) => movie.id);
   const watchlistIds = new Set(saved.watchlist.map((movie) => movie.id));
   const actions: MovieActionHandlers = {
     ratingFor: (movieId) => ratingByMovie.get(movieId),
     onRate: saved.setRating,
     inWatchlist: (movieId) => watchlistIds.has(movieId),
-    onWatchLater: saved.setWatchLater,
+    onWatchLater: (movie, later) => saved.setListed("watchlist", movie, later),
+    isHidden: (movieId) => hiddenIds.includes(movieId),
+    onHide: hide,
     onMoreLikeThis: (next) => {
       setChatOpen(false);
       setSlots([{ key: 0, movie: next }]);
@@ -125,6 +131,14 @@ export function RecommendationExperience({
   ];
   const refreshSeeds = chosen.length > 0 ? chosen : (data?.seedMovies ?? []);
 
+  const visibleData = data && {
+    ...data,
+    items: data.items
+      .filter((item) => !hiddenIds.includes(item.movie.id))
+      .slice(0, RESULT_LIMIT)
+      .map((item, index) => ({ ...item, rank: index + 1 })),
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setFilters({
@@ -135,8 +149,15 @@ export function RecommendationExperience({
     return () => {
       clearTimeout(timer);
       activeRequest.current?.abort();
+      topUp.current?.abort();
     };
   }, [isDemo]);
+
+  useEffect(() => {
+    if (!justHidden) return;
+    const timer = setTimeout(() => setJustHidden(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [justHidden]);
 
   function requestFor(
     seeds: Movie[],
@@ -149,7 +170,39 @@ export function RecommendationExperience({
       ratings,
       excludeRated: true,
       filters: using,
+      hiddenMovieIds: hiddenIds,
     };
+  }
+
+  /** Take a film off the page, and quietly bring in another pick at the end. */
+  function hide(movie: Movie, hidden: boolean) {
+    saved.setListed("hidden", movie, hidden);
+    if (!hidden) {
+      setJustHidden(null);
+      return;
+    }
+    setJustHidden(movie);
+    setAnnouncement(`${movie.title} won’t be recommended again.`);
+    if (!data?.items.some((item) => item.movie.id === movie.id)) return;
+    resultsRef.current?.focus({ preventScroll: true }); // its button is gone
+    const last = lastRequest.current?.request ?? requestFor(data.seedMovies);
+    topUp.current?.abort();
+    const controller = new AbortController();
+    topUp.current = controller;
+    const hiddenMovieIds = [...hiddenIds, movie.id];
+    getRecommendations({ ...last, hiddenMovieIds }, controller.signal)
+      .then(({ items }) => {
+        if (controller.signal.aborted) return;
+        setData((shown) => {
+          if (!shown) return shown;
+          const known = new Set(shown.items.map((item) => item.movie.id));
+          const more = items.filter((item) => !known.has(item.movie.id));
+          return { ...shown, items: [...shown.items, ...more] };
+        });
+      })
+      .catch(() => {
+        /* The list is just one film shorter. */
+      });
   }
 
   function revealResults() {
@@ -168,6 +221,8 @@ export function RecommendationExperience({
 
   async function submit(request: RecommendationRequest, seeds: Movie[]) {
     activeRequest.current?.abort();
+    topUp.current?.abort();
+    setJustHidden(null);
     const controller = new AbortController();
     activeRequest.current = controller;
     lastRequest.current = { request, seeds };
@@ -255,7 +310,7 @@ export function RecommendationExperience({
           )}
         </div>
       )}
-      <div ref={resultsRef} className="scroll-mt-8">
+      <div ref={resultsRef} tabIndex={-1} className="scroll-mt-8 outline-none">
         {dirty && data && !loading && refreshSeeds.length > 0 && (
           <div
             role="status"
@@ -284,7 +339,7 @@ export function RecommendationExperience({
         )}
         <RecommendationResults
           key={resultsVersion}
-          data={data}
+          data={visibleData}
           loading={loading}
           steps={steps}
           actions={actions}
@@ -297,6 +352,18 @@ export function RecommendationExperience({
           }}
         />
       </div>
+      {justHidden && !saved.problem && (
+        <p className="fixed bottom-24 left-1/2 z-[200] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 border border-field-edge bg-paper-2 px-5 py-2">
+          <span>{formatTitles([justHidden.title])} won’t be shown again.</span>
+          <button
+            type="button"
+            className="text-link min-h-11"
+            onClick={() => hide(justHidden, false)}
+          >
+            Undo
+          </button>
+        </p>
+      )}
       {saved.problem && (
         <p
           role="alert"
@@ -314,7 +381,12 @@ export function RecommendationExperience({
       />
       <SavedData
         isDemo={isDemo}
-        hasData={saved.ratings.length + saved.watchlist.length > 0}
+        hasData={
+          saved.ratings.length + saved.watchlist.length + saved.hidden.length >
+          0
+        }
+        hidden={saved.hidden}
+        onRestore={(movie) => hide(movie, false)}
         disabled={!saved.ready || loading}
         onForget={saved.forget}
       />
@@ -329,6 +401,7 @@ export function RecommendationExperience({
         open={chatOpen}
         onOpenChange={setChatOpen}
         ratings={ratings}
+        hiddenMovieIds={hiddenIds}
         actions={actions}
       />
       {openMovie && (

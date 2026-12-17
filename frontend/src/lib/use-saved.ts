@@ -14,6 +14,8 @@ export type SavedRating = Saved["ratings"][number];
 
 const RATINGS_KEY = "framewise:ratings:v1";
 const WATCHLIST_KEY = "framewise:watchlist:v1";
+const HIDDEN_KEY = "framewise:hidden:v1";
+const NOTHING: Saved = { ratings: [], watchlist: [], hidden: [] };
 const MAX_SAVED = 500;
 // Older visits kept only a title and year with each rating.
 const localRatingsSchema = z
@@ -44,10 +46,11 @@ function readLocal(): Saved {
       ...new Map(ratings.map((item) => [item.movie.id, item])).values(),
     ],
     watchlist: read(WATCHLIST_KEY, z.array(movieSchema).max(MAX_SAVED)),
+    hidden: read(HIDDEN_KEY, z.array(movieSchema).max(MAX_SAVED)),
   };
 }
 
-function writeLocal({ ratings, watchlist }: Saved) {
+function writeLocal({ ratings, watchlist, hidden }: Saved) {
   try {
     const flat = ratings.map(({ movie, rating }) => ({
       movieId: movie.id,
@@ -57,6 +60,7 @@ function writeLocal({ ratings, watchlist }: Saved) {
     }));
     localStorage.setItem(RATINGS_KEY, JSON.stringify(flat));
     localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
   } catch {
     /* Session state still works. */
   }
@@ -86,11 +90,11 @@ function put(list: SavedRating[], id: string, item?: SavedRating) {
 }
 
 /**
- * The visitor's ratings and watchlist. With the service connected they live in
+ * The visitor's ratings, watchlist and hidden films. With the service connected they live in
  * its database; in the demo they stay in this browser.
  */
 export function useSaved(isDemo: boolean) {
-  const [saved, setSaved] = useState<Saved>({ ratings: [], watchlist: [] });
+  const [saved, setSaved] = useState(NOTHING);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const current = useRef(saved); // what the page shows
@@ -187,36 +191,38 @@ export function useSaved(isDemo: boolean) {
     );
   }
 
-  function setWatchLater(movie: Movie, later: boolean) {
-    const path = `/watchlist/${encodeURIComponent(movie.id)}`;
+  function setListed(
+    list: "watchlist" | "hidden",
+    movie: Movie,
+    wanted: boolean,
+  ) {
+    const path = `/${list}/${encodeURIComponent(movie.id)}`;
+    const isOn = (movies: Movie[]) => movies.some(({ id }) => id === movie.id);
     change(
       path,
       (from, source) => ({
         ...from,
-        watchlist: [
-          ...((source ? source.watchlist.some((m) => m.id === movie.id) : later)
-            ? [movie] // newest first
-            : []),
-          ...from.watchlist.filter((other) => other.id !== movie.id),
+        [list]: [
+          ...((source ? isOn(source[list]) : wanted) ? [movie] : []), // newest first
+          ...from[list].filter(({ id }) => id !== movie.id),
         ],
       }),
-      () => call(path, later ? "PUT" : "DELETE"),
+      () => call(path, wanted ? "PUT" : "DELETE"),
     );
   }
 
   function forget() {
-    const nothing: Saved = { ratings: [], watchlist: [] };
     const before = current.current;
     setProblem(null);
-    show(nothing);
+    show(NOTHING);
     if (isDemo) {
-      writeLocal(nothing);
+      writeLocal(NOTHING);
       return;
     }
     queue.current = queue.current.then(async () => {
       try {
         await call("", "DELETE");
-        confirmed.current = nothing;
+        confirmed.current = NOTHING;
       } catch {
         show(before);
         setProblem("Your data couldn’t be deleted. Please try again.");
@@ -224,5 +230,5 @@ export function useSaved(isDemo: boolean) {
     });
   }
 
-  return { ...saved, ready, problem, setRating, setWatchLater, forget };
+  return { ...saved, ready, problem, setRating, setListed, forget };
 }

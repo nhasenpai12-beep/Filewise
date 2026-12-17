@@ -18,6 +18,7 @@ export function validateRecommendations(
     throw new Error("Mismatched recommendation response");
   const excluded = new Set([
     ...input.seedMovieIds,
+    ...input.hiddenMovieIds,
     ...(input.excludeRated
       ? input.ratings.map((rating) => rating.movieId)
       : []),
