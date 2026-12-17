@@ -1,0 +1,446 @@
+/* Hallmark · shape: app screen · genre: atmospheric · theme: Darkroom (deal 2/3, seed movie-recommendation-tool-pick-dae3·77fcdc4a·2026-12-14·r0) · redesign: full
+ * nav: top bar, the wordmark and the line it already had · signature: the top pick printed full width, its title in hairline capitals · states: idle, loading, error, empty, full, stale ratings · darkroom: red
+ * axes: dark/display-condensed/chromatic-red · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: P, a dark film tool is the expected answer; the argument is the poster as the object, so posters are set large and every chip, pill and card edge went */
+/* Hallmark · dropped "For the love of cinema" · 54 names it; the headline already opens the screen without an announcement above it */
+/* Hallmark · dropped "Your top pick" · 54 names it; the rank numeral now opens the top pick */
+/* Hallmark · fonts: Fraunces over Instrument Sans by request, swapped from the theme's Sofia Sans Extra Condensed over Barlow; data-fonts on <html> switches between fraunces, sofia, bricolage and shoulders */
+/* Hallmark · posters keep their colour · Darkroom prints photographs in black and white, but these are the studios' posters, the content itself, so the mono treatment is not applied */
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
+/* Font pairings: the display face, its case and weights, and the body face. */
+:root,
+:root[data-fonts="fraunces"] {
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-body: "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --display-case: none;
+  --display-light: 300;
+  --display-regular: 500;
+  --tracking-display: -0.02em;
+}
+:root[data-fonts="sofia"] {
+  --font-display: "Sofia Sans Extra Condensed", ui-sans-serif, sans-serif;
+  --font-body: "Barlow", ui-sans-serif, sans-serif;
+  --display-case: uppercase;
+  --display-light: 200;
+  --display-regular: 400;
+  --tracking-display: -0.005em;
+}
+:root[data-fonts="bricolage"] {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, sans-serif;
+  --font-body: "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --display-case: none;
+  --display-light: 300;
+  --display-regular: 600;
+  --tracking-display: -0.03em;
+}
+:root[data-fonts="shoulders"] {
+  --font-display: "Big Shoulders Display Variable", ui-sans-serif, sans-serif;
+  --font-body: "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --display-light: 300;
+  --display-regular: 700;
+  --display-case: uppercase;
+  --tracking-display: 0.005em;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-gutter: stable;
+  }
+  html:has(.details-dialog[open]) {
+    overflow: hidden;
+  }
+  body {
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* The display voice: hairline extra-condensed capitals. */
+  .caps {
+    font-family: var(--font-display);
+    text-transform: var(--display-case);
+    letter-spacing: var(--tracking-display);
+    line-height: 1;
+  }
+  .caps-200 {
+    font-weight: var(--display-light);
+  }
+  .caps-400 {
+    font-weight: var(--display-regular);
+  }
+  .figure {
+    font-family: var(--font-display);
+    font-weight: var(--display-light);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .page-container {
+    width: 100%;
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .grained {
+    position: relative;
+    isolation: isolate;
+  }
+  .grained::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--grain);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 9 -4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E")
+      0 0 / 200px 200px;
+  }
+
+  /* Controls: square-cut, display capitals, eight states. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-height: 48px;
+    padding: 0 var(--space-lg);
+    border: var(--rule-hair) solid var(--color-ink);
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: var(--display-regular) var(--text-lg) / 1 var(--font-display);
+    text-transform: var(--display-case);
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+  .btn:hover {
+    background: var(--color-paper-3);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn[aria-busy="true"] {
+    cursor: progress;
+  }
+  .btn--primary {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+  .btn--primary:hover {
+    border-color: var(--color-accent-hover);
+    background: var(--color-accent-hover);
+  }
+  .btn--primary:disabled:hover {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+  .btn--quiet {
+    border-color: var(--color-rule);
+  }
+  .btn--quiet:hover {
+    border-color: var(--color-muted);
+  }
+  .btn--small {
+    min-height: 40px;
+    padding: 0 var(--space-md);
+    font-size: var(--text-md);
+  }
+  .btn--float {
+    border-color: var(--color-ink-2);
+    background: var(--color-paper-3);
+  }
+  .btn--float:hover {
+    border-color: var(--color-ink);
+    background: var(--color-paper-2);
+  }
+  .btn--icon {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-color: transparent;
+    color: var(--color-muted);
+  }
+  .btn--icon:hover {
+    color: var(--color-ink);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 48px;
+    border: var(--rule-hair) solid var(--color-field-edge);
+    border-radius: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: var(--text-md);
+    transition: border-color var(--dur-short) var(--ease-out);
+  }
+  .field:hover {
+    border-color: var(--color-muted);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+  .field:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+
+  /* A checkbox drawn as a label: the whole thing is the target. */
+  .check-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-height: 40px;
+    padding: 0 var(--space-sm);
+    border: var(--rule-hair) solid var(--color-rule);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out);
+  }
+  .check-chip:hover {
+    border-color: var(--color-muted);
+  }
+  .check-chip:has(:checked) {
+    border-color: var(--color-ink);
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+  .check-chip:has(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .check-chip:has(:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .text-link {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-rule);
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-short) var(--ease-out);
+  }
+  .text-link:hover {
+    text-decoration-color: var(--color-accent);
+  }
+
+  .star {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-muted);
+    transition:
+      color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+  .star:hover {
+    color: var(--color-ink);
+  }
+  .star:active {
+    transform: scale(0.92);
+  }
+  .star[data-on="true"] {
+    color: var(--color-rating);
+  }
+  .star[data-on="true"] svg {
+    fill: currentColor;
+  }
+
+  .skip-link {
+    position: absolute;
+    top: -100px;
+    left: var(--space-md);
+    z-index: var(--z-toast);
+    padding: var(--space-sm) var(--space-lg);
+    background: var(--color-paper-3);
+    color: var(--color-ink);
+  }
+  .skip-link:focus {
+    top: var(--space-sm);
+  }
+
+  /* The top pick: a print on the ground, type over its darkest third. */
+  .feature-scrim {
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-paper) 92%, transparent) 0%,
+        color-mix(in oklab, var(--color-paper) 70%, transparent) 38%,
+        color-mix(in oklab, var(--color-paper) 0%, transparent) 72%
+      ),
+      linear-gradient(
+        0deg,
+        color-mix(in oklab, var(--color-paper) 55%, transparent),
+        transparent 60%
+      );
+  }
+  .feature-title {
+    font-size: var(--text-feature);
+  }
+  .feature-title--long {
+    font-size: var(--text-display);
+  }
+  .poster-rank {
+    background: color-mix(in oklab, var(--color-paper) 70%, transparent);
+  }
+
+  /* A poster opens the film's details: it lifts slightly to say so. */
+  .poster-button img {
+    transition: transform var(--dur-short) var(--ease-out);
+  }
+  .poster-button:hover img {
+    transform: scale(1.03);
+  }
+  .poster-button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  /* The details popup: the whole screen on phones, a sheet on larger ones. */
+  .details-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  .details-dialog::backdrop {
+    background: color-mix(in oklab, var(--color-paper) 80%, transparent);
+  }
+  .details-close {
+    background: color-mix(in oklab, var(--color-paper) 75%, transparent);
+    color: var(--color-ink);
+  }
+  .details-scrim {
+    pointer-events: none;
+    background: linear-gradient(0deg, var(--color-paper) 0%, transparent 55%);
+  }
+  @media (min-width: 40rem) {
+    .details-dialog {
+      width: min(860px, calc(100vw - 48px));
+      height: auto;
+      max-height: calc(100dvh - 48px);
+      border: var(--rule-hair) solid var(--color-field-edge);
+    }
+  }
+
+  details[open] .disclosure-chevron {
+    transform: rotate(180deg);
+  }
+  .disclosure-chevron {
+    transition: transform var(--dur-short) var(--ease-in-out);
+  }
+}
+
+@media (max-width: 39.99rem) {
+  :root {
+    --text-display: 2.986rem;
+    --text-feature: 3.583rem;
+    --text-section: 2.074rem;
+  }
+  .feature-scrim {
+    background: linear-gradient(
+      0deg,
+      color-mix(in oklab, var(--color-paper) 96%, transparent) 0%,
+      color-mix(in oklab, var(--color-paper) 72%, transparent) 50%,
+      color-mix(in oklab, var(--color-paper) 0%, transparent) 100%
+    );
+  }
+  .feature-title--long {
+    font-size: var(--text-display-s);
+  }
+}
+
+/* Results arrive one by one: each block rises in after the ones before it. */
+.reveal {
+  animation: reveal 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--reveal-order, 0) * 110ms);
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* A reply that types out: a soft cursor while text is still arriving. */
+.typing-cursor {
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.1em;
+  vertical-align: -0.12em;
+  background: var(--color-muted);
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .typing-cursor {
+    animation: none;
+  }
+  .btn,
+  .field,
+  .star,
+  .text-link,
+  .poster-button img,
+  .disclosure-chevron {
+    transition: none;
+  }
+  .btn:active,
+  .star:active,
+  .poster-button:hover img {
+    transform: none;
+  }
+}
