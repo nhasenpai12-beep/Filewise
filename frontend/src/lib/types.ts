@@ -57,6 +57,7 @@ export const requestSchema = z.object({
     ),
   excludeRated: z.boolean().default(true),
   filters: filtersSchema.optional(),
+  hiddenMovieIds: z.array(z.string().min(1).max(40)).max(500).default([]),
 });
 export const responseSchema = z
   .object({
@@ -107,6 +108,7 @@ export const savedSchema = z.object({
     z.object({ movie: movieSchema, rating: ratingSchema.shape.rating }),
   ),
   watchlist: z.array(movieSchema),
+  hidden: z.array(movieSchema).default([]),
 });
 const watchProviderSchema = z.object({
   name: z.string().min(1),

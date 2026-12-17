@@ -40,11 +40,13 @@ export function ChatPanel({
   open,
   onOpenChange: setOpen,
   ratings,
+  hiddenMovieIds,
   actions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ratings: Rating[];
+  hiddenMovieIds: string[];
   actions: MovieActionHandlers;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -108,7 +110,7 @@ export function ChatPanel({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history, ratings }),
+        body: JSON.stringify({ messages: history, ratings, hiddenMovieIds }),
         signal: controller.current.signal,
       });
       if (!response.ok || !response.body) {

@@ -145,6 +145,10 @@ export function MovieDetails({
                 close();
                 actions.onMoreLikeThis(next);
               }}
+              onHide={(film, hide) => {
+                if (hide) close();
+                actions.onHide(film, hide);
+              }}
             />
           </div>
           {playing && (
@@ -172,6 +176,7 @@ export function MovieDetails({
             key={movie.id}
             movie={movie}
             country={country}
+            isHidden={actions.isHidden}
             onCountryChange={(next) => {
               setCountry(next);
               saveCountry(next);
@@ -191,12 +196,14 @@ export function MovieDetails({
 function DetailsBody({
   movie,
   country,
+  isHidden,
   onCountryChange,
   onTrailer,
   onOpen,
 }: {
   movie: Movie;
   country: string;
+  isHidden: MovieActionHandlers["isHidden"];
   onCountryChange: (country: string) => void;
   onTrailer: Dispatch<SetStateAction<Trailer | null>>;
   onOpen: (movie: Movie) => void;
@@ -259,6 +266,7 @@ function DetailsBody({
       </div>
     );
 
+  const similar = details.similar.filter((other) => !isHidden(other.id));
   const facts = [
     details.runtime ? ["Runtime", formatRuntime(details.runtime)] : null,
     details.directors.length
@@ -342,13 +350,13 @@ function DetailsBody({
           </ul>
         </section>
       )}
-      {details.similar.length > 0 && (
+      {similar.length > 0 && (
         <section aria-labelledby="details-similar">
           <h3 id="details-similar" className="caps caps-400 text-title">
             Similar movies
           </h3>
           <ul className="mt-4 grid grid-cols-3 gap-4 sm:grid-cols-6">
-            {details.similar.map((other) => (
+            {similar.map((other) => (
               <li key={other.id} className="min-w-0">
                 <PosterButton
                   movie={other}

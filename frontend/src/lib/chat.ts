@@ -11,6 +11,7 @@ export const chatRequestSchema = z
   .object({
     messages: z.array(chatMessageSchema).min(1).max(30),
     ratings: z.array(ratingSchema).max(500),
+    hiddenMovieIds: z.array(z.string().min(1).max(40)).max(500).default([]),
   })
   .refine(
     ({ messages }) =>

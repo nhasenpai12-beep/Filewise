@@ -104,6 +104,7 @@ export function mockRecommendations(
   const wanted = new Set(genres.map(formatGenre));
   const excluded = new Set([
     ...input.seedMovieIds,
+    ...input.hiddenMovieIds,
     ...(input.excludeRated
       ? input.ratings.map((rating) => rating.movieId)
       : []),
@@ -147,4 +148,5 @@ export const demoPreview = mockRecommendations({
   limit: 12,
   ratings: [],
   excludeRated: true,
+  hiddenMovieIds: [],
 });
