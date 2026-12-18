@@ -62,7 +62,7 @@ Open http://localhost:3000. The demo has a small film list, placeholder artwork 
 
 ## Run the full app
 
-Also needs Python (tested with 3.15). The film data may not be redistributed, so you download it and train the model once. That takes about 10 minutes after a 240 MB download.
+Also needs Python (tested with 3.15). The film data may not be redistributed, so you download it and train the model once (see [The dataset](#the-dataset)). That takes about 10 minutes after a 240 MB download.
 
 **1. Backend**, from the `Filewise` folder:
 
@@ -92,6 +92,27 @@ This gives films up to 2023, without posters. Newer films, better matching, post
 
 GitHub runs the tests on every push: 82 for the backend, and 22 unit and 26 browser tests for the frontend.
 
-## Data and licences
+## The dataset
 
-Ratings come from MovieLens and, for newer films, Letterboxd, with film lists from IMDb. All are for non-commercial use, so this project is too. Facts come from Wikidata, plots from Wikipedia, and posters and details from TMDB. Where-to-watch listings come from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB.
+The data is not in this repo: the licences don't allow sharing copies, and it is large: about 1.1 GB to download, 2.4 GB once the model is built. `backend/scripts/download_data.py` downloads each part into a `dataset/` folder next to `backend/`.
+
+| Dataset | Where it comes from | What it is | What we use it for |
+|---|---|---|---|
+| [MovieLens 32M](https://grouplens.org/datasets/movielens/32m/) | GroupLens Research, University of Minnesota | 32 million star ratings (0.5 to 5) and 2 million tags given by 200,948 people on the MovieLens website between 1995 and 2023, for 87,585 films, with genres and links to IMDb and TMDB | Training and testing the models |
+| [MovieLens tag genome](https://grouplens.org/datasets/movielens/25m/) (from MovieLens 25M) | GroupLens Research | A score from 0 to 1 for how well each of 1,128 tags, such as "twist ending" or "time travel", fits each of about 13,800 films | Each film's mood, theme and style profile |
+| [Letterboxd ratings 2025](https://huggingface.co/datasets/titouann/letterboxd-10m-movies-ratings-2025) | Public Letterboxd ratings, collected and shared on Hugging Face by a third party | 10.5 million ratings from about 6,500 Letterboxd users, including films up to 2025 | Adding 4,651 newer films that MovieLens doesn't have |
+| [IMDb datasets](https://developer.imdb.com/non-commercial-datasets/) | IMDb | Name, year, genres, length and average rating of every title | Matching Letterboxd films to real titles |
+| Wikipedia and Wikidata | Wikimedia, fetched by script | Plot summaries and facts | Estimating profiles for films without tag scores (the text is never shown) |
+| TMDB and JustWatch | Fetched while the site runs | Posters, cast, trailers and where to watch | Shown on the site only, never used for training |
+
+| Command | Downloads | Size |
+|---|---|---|
+| `download_data.py` | MovieLens 32M | 240 MB |
+| `download_data.py ml-25m` | the tag genome | 250 MB |
+| `download_data.py letterboxd` | Letterboxd ratings and IMDb lists | 590 MB |
+
+The first one is enough to run the app. The other two add newer films and better matching.
+
+### Licences
+
+MovieLens, Letterboxd and IMDb data are for non-commercial use, so this project is too. Wikidata is public domain and Wikipedia text is CC BY-SA 4.0. This product uses the TMDB API but is not endorsed or certified by TMDB.
